@@ -91,6 +91,9 @@ cases.forEach((c, i) => {
     fail('syllables', `${id}: ${JSON.stringify(g.syllables.slice(0, 4))} vs ${JSON.stringify(j.syllables.slice(0, 4))}`);
   if (g.reveal.length !== j.reveal.length || g.reveal.some((x, k) => Math.abs(x - j.reveal[k]) > 1e-9))
     fail('reveal', `${id}: ${JSON.stringify(g.reveal.slice(0, 6))} vs ${JSON.stringify(j.reveal.slice(0, 6))}`);
+  const cues = m => (m || []).map(c => c.shape + '@' + c.time).join(' ');
+  if (cues(g.mouth) !== cues(j.mouth))
+    fail('mouth', `${id}: ${cues(g.mouth).slice(0, 120)} vs ${cues(j.mouth).slice(0, 120)}`);
 });
 // BabbleSpeaker: the replaced line never plays, every syllable is signalled once, in order, near its time (headless audio runs ~70 ms ahead)
 const sp = JSON.parse(fs.readFileSync(path.join(dir, 'out/speaker.json'), 'utf8'));
@@ -101,8 +104,19 @@ if (sp.syllables.length !== sp.expected.length || sp.syllables.some(([i, t, at],
 const line = 'Hi there! Wait, wrong line.';
 if (!sp.label || sp.label[0] !== line || sp.label[1] !== line.length || sp.revealed.at(-1) !== line.length || sp.revealed.some((n, k) => k && n <= sp.revealed[k - 1]))
   fail('speaker', `type label ${JSON.stringify(sp.label)}, revealed ${JSON.stringify(sp.revealed)}`);
+// mouth: the speaker signals the render's shapes in order (the first X is already showing), and BabbleMouth puts each on the sheet, back to rest (frame 8) at the end
+const want = sp.cues.map(c => c.shape).filter((x, i) => i || x !== 'X');
+if (JSON.stringify(sp.mouth) !== JSON.stringify(want)) fail('speaker', `mouth ${sp.mouth.join('')} vs ${want.join('')}`);
+const frames = sp.frames[0] === 8 ? sp.frames.slice(1) : sp.frames; // BabbleMouth starts at rest itself
+if (sp.end_frame !== 8 || frames.length !== sp.mouth.length || frames.some((f, i) => f !== 'ABCDEFGHX'.indexOf(sp.mouth[i])))
+  fail('speaker', `BabbleMouth frames ${JSON.stringify(sp.frames)}, at the end ${sp.end_frame}`);
+// 3D: on every shape the key of that name is on in the first mesh and the matching viseme in the second; at rest none in the first, viseme_sil in the second
+const VIS = { A: 'viseme_PP', B: 'viseme_SS', C: 'viseme_E', D: 'viseme_aa', E: 'viseme_O', F: 'viseme_U', G: 'viseme_FF', H: 'viseme_nn', X: 'viseme_sil' };
+const blends = JSON.stringify(sp.blends[0]) === '["","viseme_sil"]' ? sp.blends.slice(1) : sp.blends;
+if (JSON.stringify(blends) !== JSON.stringify(sp.mouth.map(s => [s === 'X' ? '' : s, VIS[s]])) || JSON.stringify(sp.end_blend) !== '["","viseme_sil"]')
+  fail('speaker', `BabbleMouth 3D ${JSON.stringify(sp.blends).slice(0, 200)}, at the end ${JSON.stringify(sp.end_blend)}`);
 const gdVersion = (fs.readFileSync(path.join(root, 'addons/babble_engine/babble_engine.gd'), 'utf8').match(/const VERSION := "([^"]+)"/) || [])[1];
 if (gdVersion !== B.version) fail('version', `addon ${gdVersion}, web module ${B.version}`);
 fs.rmSync(dir, { recursive: true, force: true });
 if (problems) { console.log(`\n${problems} problem(s)`); process.exit(1) }
-console.log(`godot ok: BabbleSpeaker signals every syllable and types the line; ${cases.length} cases match the web module (max difference ${worst.toExponential(1)}); Godot ${(gdMs / 1000).toFixed(1)} s, web ${(jsMs / 1000).toFixed(1)} s`);
+console.log(`godot ok: BabbleSpeaker signals every syllable and mouth shape and types the line, BabbleMouth shows the shapes on a sprite sheet and a 3D model; ${cases.length} cases match the web module (max difference ${worst.toExponential(1)}); Godot ${(gdMs / 1000).toFixed(1)} s, web ${(jsMs / 1000).toFixed(1)} s`);

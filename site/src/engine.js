@@ -1094,8 +1094,47 @@ function revealTimes(len,toks,marks,dur){
   return out;
 }
 
+// Mouth shapes for lip sync: the nine of Rhubarb Lip Sync, so existing mouth sheets fit. A closed (m b p), B a little
+// open with teeth together (most consonants, ee), C open (e), D wide open (a), E round (o), F puckered (u, w), G f/v,
+// H l, X at rest. Shapes come from the syllables the voice says (the made-up ones, not the text); the mouth goes to X
+// wherever the sound itself is quiet for 60 ms or more. Returns cues {time, shape}: each shape holds until the next cue.
+const MOUTH_C={m:'A',b:'A',p:'A',f:'G',v:'G',l:'H',w:'F',h:'C'},MOUTH_V={a:'D',e:'C',i:'B',o:'E',u:'F',y:'B'};
+function mouthCues(pcm,sr,toks,marks){
+  const hop=Math.round(sr*.01),n=Math.floor(pcm.length/hop),env=[];let peak=0;
+  for(let f=0;f<n;f++){let q=0;const a=f*hop,b=Math.min(pcm.length,a+2*hop);for(let i=a;i<b;i++)q+=pcm[i]*pcm[i];const e=Math.sqrt(q/(b-a));env.push(e);if(e>peak)peak=e}
+  const quiet=[];let r0=-1;
+  for(let f=0;f<=n;f++){const qf=f<n&&env[f]<peak*.08;if(qf&&r0<0)r0=f;if(!qf&&r0>=0){if(f-r0>=6||f===n)quiet.push(r0*.01);r0=-1}}
+  // [time, shape, weight]: when two cues come closer than 30 ms the heavier one stays (closed lips and rest over a passing consonant)
+  const dur=pcm.length/sr,ev=[[0,'X',0]],W={A:3,X:3,G:2,F:2,H:2};
+  const quietAfter=t=>{for(const a of quiet)if(a>=t+.03)return a;return dur};
+  marks.forEach(([t,i],j)=>{
+    const k=toks[i];if(!k||k.v===undefined)return;
+    const end=Math.min(j+1<marks.length?marks[j+1][0]:dur,quietAfter(t)),span=Math.max(0,end-t);
+    const c=(k.c||'')[0],cd=c?Math.min(.06,span*.3):0;
+    const vs=VSPEC[k.v]||[k.v[0],k.v[0]],tv=t+cd,sv=MOUTH_V[vs[0]]||'C';
+    if(c){const sh=MOUTH_C[c]||'B';ev.push([t,sh,W[sh]||1])}
+    else if(j>0)ev.push([Math.max(marks[j-1][0]+.03,t-.05),sv==='D'?'C':'B',0]); // a vowel right after another: close a little in between
+    ev.push([tv,sv,2]);
+    if(vs[1]!==vs[0])ev.push([tv+(end-tv)*.5,MOUTH_V[vs[1]]||'C',1]);
+    const e=(k.k||'')[0];if(e){const sh=MOUTH_C[e]||'B';ev.push([Math.max(tv+.03,end-.06),sh,W[sh]||1])}
+  });
+  for(const a of quiet)ev.push([a,'X',3]);
+  ev.push([dur,'X',3]);
+  ev.forEach((x,i)=>x.push(i));ev.sort((x,y)=>x[0]-y[0]||x[3]-y[3]);
+  const keep=[];
+  for(const x of ev){
+    const l=keep[keep.length-1];
+    if(l&&x[0]-l[0]<.03){if(x[2]>=l[2])keep[keep.length-1]=x;continue}
+    keep.push(x);
+  }
+  const out=[];
+  for(const [t,sh] of keep)if(!out.length||out[out.length-1].shape!==sh)out.push({time:Math.round(t*1000)/1000,shape:sh});
+  if(out[0].time>0){if(out[0].shape==='X')out[0].time=0;else out.unshift({time:0,shape:'X'})}
+  return out;
+}
+
 // ===== Web module: Babble.render(text, options) =====
-const BABBLE_VERSION='1.4.0';
+const BABBLE_VERSION='1.5.0';
 const MOOD_ALIAS={neutral:'neutraal',happy:'blij',angry:'boos',sad:'verdrietig',flirty:'flirterig',surprised:'verbaasd'};
 const SLIDER_NAMES={pitch:'pitch',speed:'speed',expression:'expr',throat:'form',breath:'breath',brightness:'tilt'};
 const hasKey=(o,k)=>typeof k==='string'&&Object.prototype.hasOwnProperty.call(o,k);
@@ -1127,7 +1166,8 @@ function babbleRender(text,opt={}){
   for(let i=0;i<r.pcm.length;i++)if(!isFinite(r.pcm[i]))r.pcm[i]=0;
   return {pcm:r.pcm,sampleRate:sr,duration:r.pcm.length/sr,style,voice,
     syllables:r.marks.map(([time,i])=>({time,text:toks[i]?toks[i].text:''})),
-    reveal:revealTimes(String(text==null?'':text).length,toks,r.marks,r.pcm.length/sr)};
+    reveal:revealTimes(String(text==null?'':text).length,toks,r.marks,r.pcm.length/sr),
+    mouth:mouthCues(r.pcm,sr,toks,r.marks)};
 }
 // Own voice file, made by the tool's Export button: JSON with every recorded sound as base64 16-bit PCM.
 const GRAIN_KEYS=['c','v','k','bark','tail','pos','f0','loud'];
@@ -1159,7 +1199,7 @@ function babbleWav(res,sampleRate){
   return b;
 }
 // Browser only: plays a render the way the site does (soft high shelf plus the style's room).
-function babblePlay(res,{context,room=true,onReveal}={}){
+function babblePlay(res,{context,room=true,onReveal,onMouth}={}){
   const AC=globalThis.AudioContext||globalThis.webkitAudioContext;
   const ctx=context||babblePlay.ctx||(babblePlay.ctx=new AC());if(ctx.state==='suspended')ctx.resume();
   const b=ctx.createBuffer(1,res.pcm.length,res.sampleRate);b.getChannelData(0).set(res.pcm);
@@ -1174,7 +1214,12 @@ function babblePlay(res,{context,room=true,onReveal}={}){
     const t=ctx.currentTime-t0-(ctx.outputLatency||0);let n=shown<0?0:shown;while(n<rv.length&&rv[n]<=t)n++;
     if(n!==shown){shown=n;onReveal(n)}if(n<rv.length)(globalThis.requestAnimationFrame||(f=>setTimeout(f,16)))(tick)};
   if(onReveal){tick();ended.then(()=>{if(live&&shown<rv.length){shown=rv.length;onReveal(rv.length)}live=false})}
-  return {stop(){live=false;try{src.stop()}catch(e){}},ended,context:ctx};
+  // onMouth(shape): the mouth shape to show now (res.mouth, corrected for output latency), X when the line ends
+  let alive=true,cue=-1;const mc=res.mouth||[],mtick=()=>{if(!alive)return;
+    const t=ctx.currentTime-t0-(ctx.outputLatency||0);let j=cue;while(j+1<mc.length&&mc[j+1].time<=t)j++;
+    if(j!==cue){cue=j;onMouth(mc[j].shape)}if(j+1<mc.length)(globalThis.requestAnimationFrame||(f=>setTimeout(f,16)))(mtick)};
+  if(onMouth){mtick();ended.then(()=>{if(alive)onMouth('X');alive=false})}
+  return {stop(){live=false;if(onMouth&&alive)onMouth('X');alive=false;try{src.stop()}catch(e){}},ended,context:ctx};
 }
 function babbleStyles(){
   return ENGINE_ORDER.map(id=>({id,name:EMETA[id].name,description:EMETA[id].d.en,ownVoice:EMETA[id].rec,
@@ -1184,4 +1229,4 @@ function babbleStyles(){
 const Babble={version:BABBLE_VERSION,render:babbleRender,toWav:babbleWav,play:babblePlay,styles:babbleStyles,loadVoice};
 globalThis.Babble=Babble;
 
-if(typeof module!=='undefined')module.exports={textToks,splitChunk,soundSpan,nameSyls,nameTalk,barkToks,BARKS,pitchTrack,postFX,paletteLang,babyfy,makeAmbient,analyzeScriptRecording,studioSchedule,estimateF0,renderTone,segmentBySilence,scriptToks,buildScript,labelGrains,vemmoClip,INTENTS,ANCHORS,buildPhones,synthPhones,prosody,tokenize,makeLang,renderSynth,renderSample,analyzeGrains,MOODS,renderStyle,styleOpts,ENGINES,EMETA,ENGINE_ORDER,voiceToFile,Babble,...Babble};
+if(typeof module!=='undefined')module.exports={mouthCues,textToks,splitChunk,soundSpan,nameSyls,nameTalk,barkToks,BARKS,pitchTrack,postFX,paletteLang,babyfy,makeAmbient,analyzeScriptRecording,studioSchedule,estimateF0,renderTone,segmentBySilence,scriptToks,buildScript,labelGrains,vemmoClip,INTENTS,ANCHORS,buildPhones,synthPhones,prosody,tokenize,makeLang,renderSynth,renderSample,analyzeGrains,MOODS,renderStyle,styleOpts,ENGINES,EMETA,ENGINE_ORDER,voiceToFile,Babble,...Babble};

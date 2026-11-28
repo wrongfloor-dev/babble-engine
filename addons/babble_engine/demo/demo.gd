@@ -1,10 +1,15 @@
 ## Babble Engine demo: type a line, pick a style, voice and mood, press Speak.
-## Fern's mouth opens on every syllable and the line types itself out in time with the voice (Type Label).
+## Fern's mouth takes the shape of each sound (the speaker's mouth signal: Rhubarb shapes A–H, X at rest) and the line
+## types itself out in time with the voice (Type Label). For a sprite sheet, a BabbleMouth node does this for you.
 extends Control
 
 const SKIN := Color("#F2B705")
 const INK := Color("#231B12")
 const MOUTH := Color("#C23B26")
+const TEETH := Color("#FFF8EC")
+const TONGUE := Color("#F28B82")
+## Mouth size per shape: A closed, B teeth, C open, D wide, E round, F puckered, G f/v, H l
+const SIZE := {"B": Vector2(22, 8), "C": Vector2(22, 13), "D": Vector2(26, 20), "E": Vector2(17, 16), "F": Vector2(10, 10), "G": Vector2(21, 8), "H": Vector2(22, 14)}
 
 var speaker := BabbleSpeaker.new()
 var line := LineEdit.new()
@@ -14,8 +19,8 @@ var moods := OptionButton.new()
 var face := Control.new()
 var said := Label.new()
 var mood_ids := ["neutral", "happy", "angry", "sad", "flirty", "surprised"]
-var open := 0.0:  # 0 closed, 1 wide open
-	set(v): open = v; face.queue_redraw()
+var shape := "X":
+	set(v): shape = v; face.queue_redraw()
 
 func _ready() -> void:
 	add_child(speaker)
@@ -33,8 +38,7 @@ func _ready() -> void:
 	face.draw.connect(_draw_face); box.add_child(face)
 	said.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; said.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; box.add_child(said)
 	speaker.type_label = said
-	speaker.syllable.connect(_on_syllable)
-	speaker.line_finished.connect(func(): open = 0.0)
+	speaker.mouth.connect(func(s): shape = s)
 	_fill_voices()
 
 func _fill_voices() -> void:
@@ -46,17 +50,19 @@ func _speak() -> void:
 	speaker.style = s.id; speaker.voice = s.voices[voices.selected].id; speaker.mood = mood_ids[moods.selected]
 	speaker.speak(line.text)
 
-func _on_syllable(_index: int, _text: String) -> void:
-	open = 1.0  # open on the syllable, then close again over a tenth of a second
-	create_tween().tween_property(self, "open", 0.0, 0.1)
-
 func _draw_face() -> void:
 	var c := face.size / 2 + Vector2(0, 14)
 	for x in [-45.0, 45.0]: _blob(c + Vector2(x, -88), Vector2(17, 30), SKIN)  # ears
 	_blob(c, Vector2(78, 78), SKIN)
 	for x in [-26.0, 26.0]: face.draw_circle(c + Vector2(x, -10), 9, INK)
-	if open < 0.05: face.draw_arc(c + Vector2(0, 14), 22, 0.35, PI - 0.35, 16, INK, 5, true)  # closed: a smile
-	else: _blob(c + Vector2(0, 30), Vector2(20 + 6 * open, 4 + 15 * open), MOUTH)
+	var m := c + Vector2(0, 30)
+	if shape == "X": face.draw_arc(c + Vector2(0, 14), 22, 0.35, PI - 0.35, 16, INK, 5, true)  # at rest: a smile
+	elif shape == "A": face.draw_line(m + Vector2(-16, 0), m + Vector2(16, 0), INK, 6, true)  # lips together
+	else:
+		var r: Vector2 = SIZE[shape]
+		_blob(m, r, MOUTH)
+		if shape in ["B", "G"]: face.draw_rect(Rect2(m - Vector2(r.x * 0.6, r.y - 2), Vector2(r.x * 1.2, r.y * 0.8)), TEETH)  # teeth
+		if shape == "H": _blob(m - Vector2(0, r.y * 0.45), Vector2(r.x * 0.5, r.y * 0.35), TONGUE)  # tongue up
 
 ## A filled ellipse with an ink outline
 func _blob(at: Vector2, r: Vector2, fill: Color) -> void:

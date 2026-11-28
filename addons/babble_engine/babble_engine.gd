@@ -8,7 +8,7 @@
 class_name BabbleEngine
 extends RefCounted
 
-const VERSION := "1.4.0"
+const VERSION := "1.5.0"
 
 # ---- tables (engine.js) ----
 const VF := {"a": [780.0, 1250.0, 2550.0, 3500.0], "e": [460.0, 1950.0, 2650.0, 3600.0], "i": [290.0, 2280.0, 3050.0, 3700.0],
@@ -279,7 +279,7 @@ func _render(text: String, opt: Dictionary) -> Dictionary:
 	var syl := []
 	for m in r.marks: syl.append({"time": m[0], "text": toks[m[1]].get("text", "")})
 	return {"pcm": pcm, "sample_rate": sr, "duration": pcm.size() / float(sr), "style": style, "voice": voice, "syllables": syl,
-		"reveal": reveal_times(text.length(), toks, r.marks, pcm.size() / float(sr))}
+		"reveal": reveal_times(text.length(), toks, r.marks, pcm.size() / float(sr)), "mouth": mouth_cues(pcm, sr, toks, r.marks)}
 
 ## When each character of the line shows, for a text box that types along with the voice. A word's letters spread over
 ## its syllables; spaces and punctuation show when the word before them ends. Styles that don't speak the text itself
@@ -311,6 +311,72 @@ static func reveal_times(n: int, toks: Array, marks: Array, dur: float) -> Packe
 		while j < W.size() and W[j].at + W[j].len <= c:
 			t = W[j].e; j += 1
 		out.append(W[j].s + (W[j].e - W[j].s) * (c - W[j].at) / float(W[j].len) if j < W.size() and c >= W[j].at else t)
+	return out
+
+## Mouth shapes for lip sync: the nine of Rhubarb Lip Sync, so existing mouth sheets fit. A closed (m b p), B a little
+## open with teeth together (most consonants, ee), C open (e), D wide open (a), E round (o), F puckered (u, w), G f/v,
+## H l, X at rest. Shapes come from the syllables the voice says (the made-up ones, not the text); the mouth goes to X
+## wherever the sound itself is quiet for 60 ms or more. Returns cues {time, shape}: each shape holds until the next cue.
+const MOUTH_C := {"m": "A", "b": "A", "p": "A", "f": "G", "v": "G", "l": "H", "w": "F", "h": "C"}
+const MOUTH_V := {"a": "D", "e": "C", "i": "B", "o": "E", "u": "F", "y": "B"}
+const MOUTH_W := {"A": 3, "X": 3, "G": 2, "F": 2, "H": 2}
+
+static func mouth_cues(pcm: PackedFloat32Array, sr: int, toks: Array, marks: Array) -> Array:
+	var hop := int(js_round(sr * 0.01)); var n := pcm.size() / hop
+	var env := PackedFloat64Array(); var peak := 0.0
+	for f in n:
+		var q := 0.0; var a := f * hop; var b := mini(pcm.size(), a + 2 * hop)
+		for i in range(a, b): q += pcm[i] * pcm[i]
+		var e := sqrt(q / (b - a)); env.append(e)
+		if e > peak: peak = e
+	var quiet := []; var r0 := -1
+	for f in n + 1:
+		var qf := f < n and env[f] < peak * 0.08
+		if qf and r0 < 0: r0 = f
+		if not qf and r0 >= 0:
+			if f - r0 >= 6 or f == n: quiet.append(r0 * 0.01)
+			r0 = -1
+	# [time, shape, weight]: when two cues come closer than 30 ms the heavier one stays (closed lips and rest over a passing consonant)
+	var dur := pcm.size() / float(sr); var ev := [[0.0, "X", 0]]
+	for j in marks.size():
+		var t: float = marks[j][0]
+		var k = toks[marks[j][1]] if marks[j][1] < toks.size() else null
+		if k == null or not k.has("v"): continue
+		var qa := dur
+		for a in quiet:
+			if a >= t + 0.03: qa = a; break
+		var end: float = min(marks[j + 1][0] if j + 1 < marks.size() else dur, qa)
+		var span: float = max(0.0, end - t)
+		var cs: String = k.get("c", ""); var c := cs.left(1)
+		var cd: float = min(0.06, span * 0.3) if c != "" else 0.0
+		var vv: String = k.v
+		var vs: Array = VSPEC.get(vv, [vv.left(1), vv.left(1)])
+		var tv := t + cd; var sv: String = MOUTH_V.get(vs[0], "C")
+		if c != "":
+			var sh: String = MOUTH_C.get(c, "B"); ev.append([t, sh, MOUTH_W.get(sh, 1)])
+		elif j > 0:
+			ev.append([max(marks[j - 1][0] + 0.03, t - 0.05), "C" if sv == "D" else "B", 0])  # a vowel right after another: close a little in between
+		ev.append([tv, sv, 2])
+		if vs[1] != vs[0]: ev.append([tv + (end - tv) * 0.5, MOUTH_V.get(vs[1], "C"), 1])
+		var ks: String = k.get("k", ""); var e := ks.left(1)
+		if e != "":
+			var sh: String = MOUTH_C.get(e, "B"); ev.append([max(tv + 0.03, end - 0.06), sh, MOUTH_W.get(sh, 1)])
+	for a in quiet: ev.append([a, "X", 3])
+	ev.append([dur, "X", 3])
+	for i in ev.size(): ev[i].append(i)
+	ev.sort_custom(func(x, y): return x[0] < y[0] or (x[0] == y[0] and x[3] < y[3]))
+	var keep := []
+	for x in ev:
+		if keep.size() and x[0] - keep[-1][0] < 0.03:
+			if x[2] >= keep[-1][2]: keep[-1] = x
+			continue
+		keep.append(x)
+	var out := []
+	for x in keep:
+		if out.is_empty() or out[-1].shape != x[1]: out.append({"time": js_round(x[0] * 1000.0) / 1000.0, "shape": x[1]})
+	if out[0].time > 0.0:
+		if out[0].shape == "X": out[0].time = 0.0
+		else: out.push_front({"time": 0.0, "shape": "X"})
 	return out
 
 ## Godot has no exceptions: a bad option prints an error and render() returns {} (check with is_empty()).

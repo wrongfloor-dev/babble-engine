@@ -22,9 +22,11 @@ play(render('Hi! Do you want an apple?', { style: 'animal', voice: 'fern', mood:
 
   <h2>2. Sync a mouth and the text</h2>
   <pre class="code"><code>const line = render('Welcome, traveller!', { style: 'sim', voice: 'hank' });
-play(line, { onReveal: n =&gt; box.textContent = 'Welcome, traveller!'.slice(0, n) });
-for (const s of line.syllables) setTimeout(() =&gt; flapMouth(s.text), s.time * 1000);</code></pre>
-  <p>The text types along with the voice, word by word. Godot: set <b>Type Label</b> on the BabbleSpeaker.</p>
+play(line, {
+  onReveal: n =&gt; box.textContent = 'Welcome, traveller!'.slice(0, n),
+  onMouth: shape =&gt; mouth.src = `mouth-${shape}.png`,
+});</code></pre>
+  <p>The text types along with the voice, word by word. The mouth takes nine shapes, A to H and X at rest, the same as <a href="https://github.com/DanielSWolf/rhubarb-lip-sync">Rhubarb Lip Sync</a>. Godot: set <b>Type Label</b> on the BabbleSpeaker and add a <b>BabbleMouth</b>.</p>
 
   <h2>3. Your own voice</h2>
   <p>Record it in the tool and click <b>Export</b> under My voices.</p>
@@ -53,8 +55,8 @@ Speak a line:
 const line = render(text, { style: 'animal', voice: 'fern', mood: 'happy' });
 const p = play(line); // returns { stop(), ended } (ended is a Promise)
 
-- render returns { pcm, sampleRate, duration, syllables, reveal }; syllables is [{ time, text }] with start times in seconds; reveal has one time in seconds per character of the text
-- play(line, { onReveal: n =&gt; ... }) calls onReveal whenever the first n characters of the text should show
+- render returns { pcm, sampleRate, duration, syllables, reveal, mouth }; syllables is [{ time, text }] with start times in seconds; reveal has one time in seconds per character of the text; mouth is [{ time, shape }] lip sync cues with the Rhubarb Lip Sync shapes: A closed (m b p), B a little open with teeth (most consonants, ee), C open (e), D wide open (a), E round (o), F puckered (oo, w), G f/v, H l, X at rest
+- play(line, { onReveal: n =&gt; ..., onMouth: shape =&gt; ... }) calls onReveal whenever the first n characters of the text should show and onMouth whenever the mouth shape changes (X at the end)
 - Styles: animal, sim, vemmo, name, bark, grumble, gizmo, sprite, ghost, echo, radio, baby, blip, droid, tone, instr
 - Moods: neutral, happy, angry, sad, flirty, surprised
 - Use seed (a number) per character so a character keeps the same made-up language
@@ -63,12 +65,12 @@ const p = play(line); // returns { stop(), ended } (ended is a Promise)
 Please:
 1. Give each character its own style and voice
 2. Stop the previous line when a new one starts
-3. Use syllables to animate the mouth and onReveal to type the text in the dialogue box
+3. Use onMouth to show the mouth shape and onReveal to type the text in the dialogue box
 
 My game is made with: [your engine or framework, e.g. Phaser, PixiJS, plain canvas]</code></pre>
   </details>
 
-  <p class="hint more">WAV files: <code>toWav(render(...))</code>, also in Node. Godot 4: <a href="https://github.com/wrongfloor-dev/babble-engine/releases/latest/download/babble-engine-godot.zip">download the addon</a> or get it from the <a href="https://godotengine.org/asset-library/asset/5567">Asset Library</a> (<a href="https://github.com/wrongfloor-dev/babble-engine#-godot-4">how</a>). All options: <a href="https://github.com/wrongfloor-dev/babble-engine#-web-module">README</a> or <a href="/llms.txt">llms.txt</a>.</p>
+  <p class="hint more">WAV files: <code>toWav(render(...))</code>, also in Node. Godot 4: <a href="https://github.com/wrongfloor-dev/babble-engine/releases/latest/download/babble-engine-godot.zip">download the addon</a> or get it from the <a href="https://godotengine.org/asset-library/asset/5567">Asset Library</a> (<a href="https://github.com/wrongfloor-dev/babble-engine#-godot-4">how</a>). Dialogue Manager or Dialogic: <a href="https://github.com/wrongfloor-dev/babble-engine#-dialogue-manager-and-dialogic">one node and every character talks</a>. All options: <a href="https://github.com/wrongfloor-dev/babble-engine#-web-module">README</a> or <a href="/llms.txt">llms.txt</a>.</p>
 
   <section lang="nl" aria-labelledby="nlTitle">
     <h2 id="nlTitle">Nederlands</h2>

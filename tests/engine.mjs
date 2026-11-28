@@ -21,6 +21,16 @@ for (const s of B.styles()) for (const v of s.voices) {
   // reveal: one time per character, never going back, all within the sound
   if (r.reveal.length !== TEXT.length || r.reveal.some((x, i) => !Number.isFinite(x) || x < 0 || x > r.duration || (i && x < r.reveal[i - 1])))
     fail('reveal', `${id}: ${r.reveal.length} times, not in order or outside the sound`);
+  // mouth: Rhubarb shapes, from 0 to the end, in order, no shape twice in a row, closed (X) at the end
+  const m = r.mouth;
+  if (!m.length || m[0].time !== 0 || m.at(-1).shape !== 'X' || m.some((c, i) => !'ABCDEFGHX'.includes(c.shape) || c.time > r.duration + 1e-9 || (i && (c.time < m[i - 1].time || c.shape === m[i - 1].shape))))
+    fail('mouth', `${id}: ${JSON.stringify(m.slice(0, 5))}`);
+  if (m.length < 3) fail('mouth', `${id}: only ${m.length} cues`);
+}
+// mouth: an m closes the mouth, an a opens it wide, and a pause closes it to rest
+{
+  const m = B.render('Ma! Ma!', { style: 'animal', seed: 1 }).mouth.map(c => c.shape).join('');
+  if (!/A.*D.*X.*A.*D/.test(m)) fail('mouth', `Ma! Ma! gave ${m}`);
 }
 // reveal: a word shows while it is spoken, so "apples" starts at its own syllable, not at a fixed letter rate
 {

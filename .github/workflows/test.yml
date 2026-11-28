@@ -1,5 +1,6 @@
 # On every push and pull request: the tests of the web module, the tool and the script (npm test), and the Godot addon
-# against the web module, sample for sample (tests/godot.mjs, headless Godot on Linux).
+# against the web module, sample for sample (tests/godot.mjs, headless Godot on Linux), and the bridges to
+# Dialogue Manager and Dialogic with the real plugins (tests/dialogue.mjs).
 name: Tests
 
 on:
@@ -36,3 +37,5 @@ jobs:
           unzip -q godot.zip -d "$RUNNER_TEMP/godot"
           echo "GODOT=$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
       - run: node tests/godot.mjs
+      - name: Dialogue Manager and Dialogic bridges
+        run: node tests/dialogue.mjs

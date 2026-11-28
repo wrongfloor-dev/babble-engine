@@ -72,6 +72,17 @@ export interface RenderResult {
   syllables: Syllable[];
   /** Seconds at which each character of the text shows, for a text box that types along (one entry per character of text). */
   reveal: number[];
+  /** Mouth shapes for lip sync (the nine of Rhubarb Lip Sync), each held until the next cue. Starts and ends with X. */
+  mouth: MouthCue[];
+}
+
+/** A closed (m b p), B a little open (most consonants, ee), C open (e), D wide (a), E round (o), F puckered (u, w), G f/v, H l, X rest. */
+export type MouthShape = 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G' | 'H' | 'X';
+
+export interface MouthCue {
+  /** Seconds from the start of the line. */
+  time: number;
+  shape: MouthShape;
 }
 
 export interface StyleInfo {
@@ -102,6 +113,8 @@ export function play(result: RenderResult, options?: {
   room?: boolean;
   /** Called whenever more of the line should show: n is how many characters, from the start of the text. */
   onReveal?: (n: number) => void;
+  /** Called whenever the mouth shape changes (res.mouth), and with X when the line ends or stops. */
+  onMouth?: (shape: MouthShape) => void;
 }): Playback;
 export function styles(): StyleInfo[];
 /** Load a .babble-voice.json file (exported from Voices & characters in the tool), as text or parsed JSON. */
