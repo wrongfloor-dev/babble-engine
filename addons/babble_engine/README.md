@@ -10,7 +10,7 @@ No plugin to enable: once this folder is in `addons/`, you get the `BabbleSpeake
 $Speaker.speak("Hi! Do you want an apple?")
 ```
 
-- Lip sync: a `BabbleMouth` node moves a mouth with the nine Rhubarb Lip Sync shapes (A–H, X at rest) on an AnimatedSprite2D/3D, a Sprite2D/3D sheet, a TextureRect or a 3D model with shape keys named A … H (or the Oculus visemes of Ready Player Me and VRM avatars). Set *Source* to the speaker (or a dialogue node plus *Character*) and *Target* to the mouth or the whole model. Step by step: https://github.com/wrongfloor-dev/babble-engine#-lip-sync-step-by-step
+- Lip sync: a `BabbleMouth` node moves a mouth with the nine Rhubarb Lip Sync shapes (A–H, X at rest) on an AnimatedSprite2D/3D, a Sprite2D/3D sheet, a TextureRect or a 3D model with shape keys named A … H (or the Oculus visemes of Ready Player Me and VRM avatars). Set *Source* to the speaker (or a dialogue node plus *Character*) and *Target* to the mouth or the whole model. Step by step: https://github.com/wrongfloor-dev/babble-engine#-lip-sync
 - Typing text box: set *Type Label* to a Label or RichTextLabel and the line types itself into it, in step with the voice
 - Signals: `line_started(text)`, `syllable(index, text)`, `mouth(shape)`, `revealed(count)`, `line_finished`
 - Renders on a background thread, so long lines don't stall the game; `prepare(text)` renders a coming line ahead so `speak(text)` starts at once

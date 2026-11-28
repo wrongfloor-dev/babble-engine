@@ -127,45 +127,72 @@ for line in script_data.lines:
 
 ## 🎮 Godot 4
 
-**[Download babble-engine-godot.zip](https://github.com/wrongfloor-dev/babble-engine/releases/latest/download/babble-engine-godot.zip)** and unzip it in your project folder, or install it from the [Godot Asset Library](https://godotengine.org/asset-library/asset/5567) (AssetLib tab in the editor, search "Babble Engine"), or copy `addons/babble_engine` from this repo. There is no plugin to enable: you get the `BabbleSpeaker` and `BabbleMouth` nodes and `BabbleEngine`.
-
-```gdscript
-# BabbleSpeaker is an AudioStreamPlayer: pick style, voice and mood in the Inspector.
-# A BabbleMouth with Source = the speaker moves your character's mouth along.
-$Speaker.speak("Hi! Do you want an apple?")
-```
+Babble in your Godot game: a node that speaks any line, a mouth that moves along with it, and one node to make every character in Dialogue Manager or Dialogic talk.
 
 <p align="center"><img src="docs/art/godot-demo.png" alt="Godot: Fern and Bob talk through Dialogue Manager. Fern's mouth is open in shape C while her line types out in the dialogue box; Bob waits with his mouth at rest." width="100%"></p>
 
-- 👄 **Lip sync:** add a `BabbleMouth` node, set *Source* to the speaker and *Target* to your mouth: an `AnimatedSprite2D`/`3D` (animations named `A` … `H`, `X`, or frames in that order), a `Sprite2D`/`3D` sheet with the nine mouths in a row, a `TextureRect` with a texture per shape, or a 3D model with shape keys named after the shapes. [Step by step](#-lip-sync-step-by-step)
-- ⌨️ **Typing text box:** set *Type Label* to a `Label` or `RichTextLabel` and the line types itself into it, in step with the voice
-- 📣 **Signals:** `line_started(text)`, `syllable(index, text)`, `mouth(shape)`, `revealed(count)` and `line_finished`
-- 🧵 **No stutter:** the speaker renders on a background thread and starts the line when it's ready
-- ⏩ **No wait:** `prepare(text)` renders a coming line in the background, so `speak(text)` starts it at once
-- 🎤 **Your own voice:** set *Own Voice File* to the `.babble-voice.json` from Export
+### 📦 Install
+
+1. Get the addon, one of three ways:
+   - In the editor: **AssetLib** tab, search "Babble Engine", Download, Install ([Asset Library page](https://godotengine.org/asset-library/asset/5567))
+   - **[Download babble-engine-godot.zip](https://github.com/wrongfloor-dev/babble-engine/releases/latest/download/babble-engine-godot.zip)** and unzip it in your project folder
+   - Copy `addons/babble_engine` from this repo
+2. That's it: there is no plugin to enable. You now have the nodes `BabbleSpeaker` and `BabbleMouth`, and `BabbleEngine` for code
+
+To try it first: open `addons/babble_engine/demo/demo.tscn` (2D) or `talking_head.tscn` (3D) and press F6.
+
+### 🗣️ Make a character talk
+
+1. Add a `BabbleSpeaker` node to your scene. It is an AudioStreamPlayer
+2. Pick *Style*, *Voice* and *Mood* in the Inspector
+3. Speak a line from your code:
+
+```gdscript
+$BabbleSpeaker.speak("Hi! Do you want an apple?")
+```
+
+- ⌨️ **Text that types along:** set *Type Label* to a `Label` or `RichTextLabel`, and the line types itself into it in step with the voice
+- 🎤 **Your own voice:** set *Own Voice File* to the `.babble-voice.json` you exported from the tool
 - 🏛️ **Room:** add a Reverb effect to the speaker's audio bus
-- 🧪 **Demo:** open `addons/babble_engine/demo/demo.tscn` and press F6: pick a style, voice and mood, and watch Fern's mouth take the shape of every sound; `talking_head.tscn` is the same in 3D
-- 🔧 **Without the node:** `BabbleEngine.render(text, options)` takes the same options in snake_case (`sample_rate`, `own_voice`) and returns `{ pcm, sample_rate, duration, syllables, reveal, mouth }`. `BabbleEngine.load_voice(text)` reads a voice file. A bad option prints an error and returns `{}`
+- ⏩ **No wait:** `prepare(text)` renders a coming line in the background, so `speak(text)` starts it at once. The speaker always renders on a background thread, so the game doesn't stutter
 
-### 👄 Lip sync step by step
+### 👄 Lip sync
 
-The mouth takes nine shapes, the same as [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync): **A** closed (m, b, p), **B** a little open with teeth (most consonants, ee), **C** open (e), **D** wide open (a), **E** round (o), **F** puckered (oo, w), **G** teeth on the lip (f, v), **H** tongue up (l) and **X** at rest. Six mouths are enough: turn off *Extended Shapes* and G shows as B, H as C, X as A.
+A `BabbleMouth` node moves a mouth along with the voice. It uses the nine mouth shapes of [Rhubarb Lip Sync](https://github.com/DanielSWolf/rhubarb-lip-sync), so a mouth sheet drawn for Rhubarb or the classic Preston Blair set fits:
 
-**A 2D character**
+| Shape | Mouth | Sounds |
+|---|---|---|
+| A | closed | m, b, p |
+| B | a little open, teeth together | most consonants, ee |
+| C | open | e |
+| D | wide open | a |
+| E | round | o |
+| F | puckered | oo, w |
+| G | teeth on the lower lip | f, v |
+| H | tongue up | l |
+| X | at rest | silence |
 
-1. Draw the mouths in one row in the order A B C D E F G H X and use the image as the texture of a `Sprite2D` with *Hframes* = 9 (or make an `AnimatedSprite2D` with animations named `A` … `X`)
-2. Add a `BabbleSpeaker` and a `BabbleMouth` to the scene
-3. Select the BabbleMouth: *Source* = the BabbleSpeaker, *Target* = the sprite
-4. `$BabbleSpeaker.speak("Hi there!")`
+Only drew six? Turn off *Extended Shapes*: G then shows as B, H as C and X as A.
 
-**A 3D character**
+#### Setup for a 2D character
 
-1. In Blender, give the face shape keys named `A`, `B`, `C`, `D`, `E`, `F`, `G`, `H`, each the mouth in that shape. The model as it is counts as X. Export as .glb. Models from Ready Player Me and many VRM avatars already have the Oculus visemes (`viseme_PP`, `viseme_aa` …): BabbleMouth uses those as they are
-2. Put the model in your scene, add a `BabbleSpeaker` and a `BabbleMouth`
-3. Select the BabbleMouth: *Source* = the BabbleSpeaker, *Target* = the model. Every mesh inside it with those shape keys moves along, so separate teeth and tongue go too. *Blend Time* sets how smoothly it moves (0.06 s)
-4. `$BabbleSpeaker.speak("Hi there!")`
+1. Draw the mouths in one row, in the order A B C D E F G H X
+2. Use the image as the texture of a `Sprite2D` and set *Hframes* to 9. An `AnimatedSprite2D` with animations named `A` … `X` works too, and so does a `TextureRect` with a texture per shape in *Textures*
+3. Add a `BabbleMouth` node. Set *Source* to your BabbleSpeaker and *Target* to the sprite
+4. Call `speak()` on the speaker: the mouth moves along
 
-Other names? Fill *Shape Names*, for example `{ "A": "mouth_closed", "D": "jaw_open" }`. A mouth that moves with a jaw bone instead of shape keys: connect the speaker's `mouth(shape)` signal and open the jaw yourself:
+#### Setup for a 3D character
+
+1. In Blender, give the face shape keys named `A` … `H`, each with the mouth in that shape. The face as it is counts as X. Export as .glb
+2. Put the model in your scene and add a `BabbleMouth` node. Set *Source* to your BabbleSpeaker and *Target* to the model
+3. Call `speak()` on the speaker: the mouth moves along
+
+<p align="center"><img src="docs/art/godot-3d.png" alt="The 3D demo: a yellow head with ears, its mouth wide open in shape D while it speaks" width="70%"></p>
+
+- 🧑 **Ready Player Me and VRM avatars** already have mouth shapes (the Oculus visemes `viseme_PP`, `viseme_aa` …). BabbleMouth uses those as they are, no renaming
+- 🦷 **Teeth and tongue** in separate meshes move too: every mesh inside the model with those shape keys follows
+- 🏷️ **Other names?** Fill *Shape Names*, for example `{ "A": "mouth_closed", "D": "jaw_open" }`. *Blend Time* sets how smoothly the mouth moves (0.06 s)
+- 🦴 **A jaw bone instead of shape keys?** Use the speaker's `mouth(shape)` signal and open the jaw yourself:
 
 ```gdscript
 const OPEN = { "A": 0.0, "B": 0.1, "C": 0.3, "D": 0.5, "E": 0.35, "F": 0.15, "G": 0.1, "H": 0.25, "X": 0.0 }
@@ -176,30 +203,30 @@ func _ready():
 		skel.set_bone_pose_rotation(skel.find_bone("jaw"), Quaternion(Vector3.RIGHT, OPEN[shape])))
 ```
 
-To see it work: open `addons/babble_engine/demo/talking_head.tscn` and press F6, a 3D head built the same way.
-
-<p align="center"><img src="docs/art/godot-3d.png" alt="The 3D demo: a yellow head with ears, its mouth wide open in shape D while it speaks" width="70%"></p>
-
 ### 💬 Dialogue Manager and Dialogic
 
-Use [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) or [Dialogic 2](https://github.com/dialogic-godot/dialogic)? Add one node and every character talks in babble, with the text typing in step with the voice. Your dialogue files stay as they are.
+Use [Dialogue Manager](https://github.com/nathanhoad/godot_dialogue_manager) or [Dialogic 2](https://github.com/dialogic-godot/dialogic)? Add one node and every character talks in babble, each with a voice of its own, while the text types along with the voice. Your dialogue files stay as they are. You don't need a BabbleSpeaker for this: the node brings its own.
 
-**Dialogue Manager, step by step**
+#### Setup with Dialogue Manager
 
-1. Put `addons/babble_engine` next to `addons/dialogue_manager` in your project
+1. Install Babble Engine next to Dialogue Manager
 2. Make your own balloon if you haven't yet: *Project › Tools › Dialogue › Create Balloon…*, and open the balloon scene it makes
 3. Add a `BabbleDialogueManager` node to the balloon (right-click the top node › *Add Child Node*). It finds the balloon's text box itself
 4. Start your dialogue as you always do: every character now talks. `[wait]`, `[speed]`, inline mutations and skipping keep working
 
-**Dialogic 2, step by step**
+#### Setup with Dialogic 2
 
-1. Put `addons/babble_engine` next to `addons/dialogic` in your project
-2. Add a `BabbleDialogic` node to the scene that starts the timeline. Or, so it works in every scene: *Project › Project Settings › Globals › Autoload*, path `res://addons/babble_engine/dialogue/babble_dialogic.gd`
+1. Install Babble Engine next to Dialogic
+2. Add a `BabbleDialogic` node to the scene that starts the timeline. To have it in every scene, make it an autoload instead: *Project › Project Settings › Globals › Autoload*, path `res://addons/babble_engine/dialogue/babble_dialogic.gd`
 3. Start your timeline as you always do: every character now talks
 
-**Mouths that move along:** give each character a `BabbleMouth`, set *Character* to the name as it is in your dialogue (`Fern`) and *Target* to its mouth (see [lip sync step by step](#-lip-sync-step-by-step)). Leave *Source* empty: the mouth finds the Babble node itself, also inside a balloon that only appears when the dialogue starts. Fern's mouth then moves only when Fern talks.
+#### A mouth per character
 
-- 🎭 **A voice per character, no setup:** each name picks its own voice and made-up language from *Style*. To choose, fill *Cast* with name → options:
+Give each character a `BabbleMouth` (set up as in [Lip sync](#-lip-sync)), but leave *Source* empty and set *Character* to the name as it is in your dialogue, like `Fern`. The mouth finds the Babble node itself, also inside a balloon that only appears when the dialogue starts, and moves only when Fern talks.
+
+#### Voices and moods
+
+Every name gets its own voice and made-up language from *Style*, with no setup. To choose voices yourself, fill *Cast* with name → options:
 
 ```gdscript
 $BabbleDialogueManager.cast = {
@@ -210,14 +237,18 @@ $BabbleDialogueManager.cast = {
 }
 ```
 
-- 😠 **Mood per line:** Dialogue Manager `Bob: [#mood=angry] Go away.`; Dialogic: a portrait named after a mood (`happy`, `angry`, `sad`, `flirty`, `surprised`)
+- 😠 **Mood per line:** in Dialogue Manager `Bob: [#mood=angry] Go away.`, in Dialogic a portrait named after a mood (`happy`, `angry`, `sad`, `flirty`, `surprised`)
 - 🎙️ **Recorded lines stay:** a line with a Dialogue Manager `[#voice=...]` tag or a Dialogic voice event plays its recording
-- 📣 **Signals:** `mouth(character, shape)`, `syllable(character, index, text)`, `speaking(character, text)`, `finished_speaking(character)`
-- ⏩ The next lines render in the background while one plays, so only the first line of a conversation waits for its voice (about half a second for a long line)
+- ⏩ **No wait:** the next lines render while one plays, so only the first line of a conversation waits for its voice (about half a second for a long line)
 
 Tested with Dialogue Manager 4.2 and Dialogic 2.0-alpha-20 on every push (`tests/dialogue.mjs`).
 
-Same text, options and seed give the same sound as the web module, sample for sample (`tests/godot.mjs` checks all 16 styles on every push). GDScript renders about 15 times slower than the browser, which is why the speaker uses a thread.
+### More
+
+- 📣 **BabbleSpeaker signals:** `line_started(text)`, `syllable(index, text)`, `mouth(shape)`, `revealed(count)`, `line_finished`
+- 📣 **Dialogue node signals:** `speaking(character, text)`, `syllable(character, index, text)`, `mouth(character, shape)`, `finished_speaking(character)`
+- 🔧 **Without the node:** `BabbleEngine.render(text, options)` takes the same options as the web module in snake_case (`sample_rate`, `own_voice`) and returns `{ pcm, sample_rate, duration, syllables, reveal, mouth }`. `BabbleEngine.load_voice(text)` reads a voice file. A bad option prints an error and returns `{}`
+- 🎯 **Same sound everywhere:** same text, options and seed give the same sound as the web module, sample for sample (`tests/godot.mjs` checks all 16 styles on every push). GDScript renders about 15 times slower than the browser, which is why the speaker uses a thread
 
 ## 🐾 Styles and voices
 
