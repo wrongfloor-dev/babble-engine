@@ -129,6 +129,8 @@ for line in script_data.lines:
 
 Babble in your Godot game: a node that speaks any line, a mouth that moves along with it, and one node to make every character in Dialogue Manager or Dialogic talk.
 
+<p align="center"><img src="docs/art/godot.svg" alt="Fern says Hi! Do you want an apple? Next to her, a strip of 18 small Fern faces shows the mouth shape at each moment of the line: D, B, X, B, E and so on, ending at rest (X) after 1.20 seconds." width="100%"></p>
+
 ### 📦 Install
 
 1. Get the addon, one of three ways:

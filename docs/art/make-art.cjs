@@ -100,4 +100,30 @@ const NSTYLE=B.styles().length,NVOICE=B.styles().reduce((n,s)=>n+s.voices.length
   b+=`<text x="${x0}" y="86" class="ui" font-weight="600" font-size="17" fill="${MUTED}">${r.duration.toFixed(2)} s of sound and ${r.syllables.length} syllable times, ready for mouth flaps and subtitles</text>`;
   fs.writeFileSync(path.join(OUT,'waveform.svg'),svg(W,H,b));
 }
+// 4. Godot: a real render's lip sync, one face per mouth cue
+{
+  const r=B.render(LINE,{style:'animal',voice:'fern',mood:'happy',seed:3}),cues=r.mouth.slice(1),W=1400,H=380;let b=dots(W,H);
+  // mouth per shape, as in the Godot demo (addons/babble_engine/demo/demo.gd), in face units (face radius 78)
+  const SIZE={B:[22,8],C:[22,13],D:[26,20],E:[17,16],F:[10,10],G:[21,8],H:[22,14]};
+  const face=(cx,cy,R,shape)=>{const k=R/78,m=[cx,cy+30*k];let s=`<g class="s-animal">`;
+    for(const dx of [-45,45])s+=`<ellipse class="b" cx="${cx+dx*k}" cy="${cy-88*k}" rx="${17*k}" ry="${30*k}" style="stroke-width:${3.5*k}"/>`;
+    s+=`<circle class="b" cx="${cx}" cy="${cy}" r="${R}" style="stroke-width:${3.5*k}"/>`;
+    for(const dx of [-26,26])s+=`<circle cx="${cx+dx*k}" cy="${cy-10*k}" r="${9*k}" fill="${INK}"/>`;
+    if(shape==='X')s+=`<path d="M${cx-20*k} ${cy+21*k} Q${cx} ${cy+42*k} ${cx+20*k} ${cy+21*k}" fill="none" stroke="${INK}" stroke-width="${5*k}" stroke-linecap="round"/>`;
+    else if(shape==='A')s+=`<line x1="${m[0]-16*k}" y1="${m[1]}" x2="${m[0]+16*k}" y2="${m[1]}" stroke="${INK}" stroke-width="${6*k}" stroke-linecap="round"/>`;
+    else{const [rx,ry]=SIZE[shape];s+=`<ellipse cx="${m[0]}" cy="${m[1]}" rx="${rx*k}" ry="${ry*k}" fill="${CORAL}" stroke="${INK}" stroke-width="${4*k}"/>`;
+      if(shape==='B'||shape==='G')s+=`<rect x="${m[0]-rx*.6*k}" y="${m[1]-(ry-2)*k}" width="${rx*1.2*k}" height="${ry*.8*k}" fill="#FFF8EC"/>`;
+      if(shape==='H')s+=`<ellipse cx="${m[0]}" cy="${m[1]-ry*.45*k}" rx="${rx*.5*k}" ry="${ry*.35*k}" fill="#F28B82"/>`}
+    return s+'</g>'};
+  b+=face(150,175,78,'D')+waves(250,150,COL.animal[1]);
+  b+=`<text x="300" y="92" class="mono" font-size="22" fill="${INK}">$BabbleSpeaker.speak("${LINE}")</text>`;
+  b+=`<text x="300" y="128" class="ui" font-weight="600" font-size="18" fill="${MUTED}">A BabbleMouth gives the face the shape of every sound: ${cues.length} mouth changes in ${r.duration.toFixed(2)} s, on a sprite or a 3D model</text>`;
+  const x0=300,x1=W-50,step=(x1-x0)/cues.length,y=225;
+  b+=card(x0-24,y-58,x1-x0+28,150,24,'#fff',5);
+  cues.forEach((c,i)=>{const x=x0+step*(i+.5)-12;b+=face(x,y,22,c.shape);
+    b+=`<text x="${x.toFixed(1)}" y="${y+52}" text-anchor="middle" class="logo" font-size="20" fill="${c.shape==='X'?MUTED:INK}">${c.shape}</text>`;
+    b+=`<text x="${x.toFixed(1)}" y="${y+74}" text-anchor="middle" class="ui" font-weight="600" font-size="12" fill="${MUTED}">${c.time.toFixed(2)}</text>`});
+  b+=`<text x="300" y="${H-30}" class="ui" font-weight="600" font-size="16" fill="${MUTED}">The nine Rhubarb Lip Sync shapes: A closed · B teeth · C open · D wide · E round · F puckered · G f/v · H l · X rest</text>`;
+  fs.writeFileSync(path.join(OUT,'godot.svg'),svg(W,H,b));
+}
 for(const f of fs.readdirSync(OUT))console.log(f,Math.round(fs.statSync(path.join(OUT,f)).size/1024)+' KB');
