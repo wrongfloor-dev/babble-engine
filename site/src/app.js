@@ -1541,4 +1541,5 @@ if(location.hash==='#my-voices')showView('voices');else if(location.hash==='#scr
     $('mouth').setAttribute('ry',(1.5+Math.min(11,rms*45)).toFixed(1));$('orbRing').style.transform='scale('+(1+Math.min(.35,rms*2.2)).toFixed(3)+')';$('orb').setAttribute('r',(32+Math.min(6,rms*40)).toFixed(1));requestAnimationFrame(f)};f()})();
 setInterval(()=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;['eyeL','eyeR'].forEach(id=>$(id).setAttribute('r','0.8'));setTimeout(()=>['eyeL','eyeR'].forEach(id=>$(id).setAttribute('r','5.5')),130)},3800);
 $('addVoiceTop').onclick=()=>openStudio();
+$('ver').textContent='v'+Babble.version;
 setBodyEngine();
