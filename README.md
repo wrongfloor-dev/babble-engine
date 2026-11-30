@@ -293,3 +293,4 @@ Tested with Dialogue Manager 4.2 and Dialogic 2.0-alpha-20 on every push (`tests
 Code: **MIT**, see [`LICENSE`](LICENSE). Audio you make with Babble Engine is **yours to use, also commercially**. No credit needed, but a mention is always welcome 💛
 
 <p align="center">Made with 🐹 by <a href="https://wrongfloor.studio"><b>Wrong Floor</b></a></p>
+<p align="center">Also by us: <a href="https://chomp.wrongfloor.studio"><b>Chomp</b></a>, trim and split sounds for your game</p>
