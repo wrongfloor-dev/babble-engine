@@ -529,11 +529,11 @@ function isPureTone(seg,sr){ // the guide tone leaking into a phone recording: v
   const lag=Math.round(sr/f),L=Math.min(seg.length-lag,Math.round(sr*.2));let s=0,e=0;const o=Math.floor((seg.length-L-lag)/2);
   for(let i=o;i<o+L;i++){s+=seg[i]*seg[i+lag];e+=seg[i]*seg[i]}return e>0&&s/e>.97;
 }
-function chunkRangesBySilence(pcm,sr,target){
+function chunkRangesBySilence(pcm,sr,target,gap=60){ // gap in 5 ms frames
   const {e,hop}=envOf(pcm,sr,5),n=e.length;
   const sorted=Array.from(e).sort((a,b)=>a-b),floor=sorted[Math.floor(n*.1)]||0,top=sorted[Math.floor(n*.98)]||1;
   const th=Math.max(floor*4,top*.06);let segs=[],st=-1,last=-1;
-  for(let i=0;i<n;i++){if(e[i]>th){if(st<0)st=i;last=i}else if(st>=0&&i-last>60){segs.push([st,last]);st=-1}} // 300 ms of quiet separates chunks
+  for(let i=0;i<n;i++){if(e[i]>th){if(st<0)st=i;last=i}else if(st>=0&&i-last>gap){segs.push([st,last]);st=-1}} // 300 ms of quiet separates chunks
   if(st>=0)segs.push([st,last]);
   segs=segs.filter(([a,b])=>b-a>=16&&!isPureTone(pcm.subarray(a*hop,b*hop),sr));
   let fixed=0;
@@ -575,11 +575,15 @@ function splitChunk(pcm,sr,A,B,n,vc){ // cut one breath into n syllables at the 
 }
 function analyzeScriptRecording(pcm,sr,kind,sched){
   const script=buildScript(kind),n=script.length;
-  const ranges=sched?chunkRangesFromSchedule(pcm,sr,sched):chunkRangesBySilence(pcm,sr,n);
+  let ranges=sched?chunkRangesFromSchedule(pcm,sr,sched):chunkRangesBySilence(pcm,sr,n),perSyl=null;
+  if(ranges.length!==n&&!sched){ // a read with a pause after every syllable (text-to-speech often does this): one stretch of sound per syllable
+    const flat=script.flat().length,r=flat>n?chunkRangesBySilence(pcm,sr,flat,20):[];
+    if(r.length===flat){perSyl=[];let k=0;script.forEach(l=>{perSyl.push(r.slice(k,k+l.length));k+=l.length});ranges=perSyl.map(p=>[p[0][0],p[p.length-1][1]]);ranges.fixed=r.fixed}
+  }
   if(ranges.length!==n)return {ok:false,found:ranges.length,expected:n};
   const grains=[],chunkF0=[];
   ranges.forEach(([A,B],ci)=>{
-    const parts=splitChunk(pcm,sr,A,B,script[ci].length,!!script[ci][0].vc),fs=[];
+    const parts=perSyl?perSyl[ci]:splitChunk(pcm,sr,A,B,script[ci].length,!!script[ci][0].vc),fs=[];
     parts.forEach(([a,b],pi)=>{const g=pcm.slice(a,b);let m=0;for(const v of g)m=Math.max(m,Math.abs(v));if(m<1e-4)return;for(let i=0;i<g.length;i++)g[i]/=m;
       const it=script[ci][pi];if(it.bark!==undefined)g.bark=it.bark;else{g.c=it.c;g.v=it.v;if(it.k!==undefined)g.k=it.k;if(it.vc)g.tail=true}g.pos=pi;g.loud=m;g.f0=estimateF0(g,sr);if(g.f0)fs.push(g.f0);grains.push(g)});
     fs.sort((a,b)=>a-b);chunkF0.push(fs.length?fs[fs.length>>1]:0);
